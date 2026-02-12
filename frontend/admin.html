@@ -3,31 +3,44 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>TravelLink | Admin Portal</title>
+    <title>DreamLine | Admin Portal</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 </head>
 <body class="admin-dashboard-layout">
 
-    <div id="adminLogin" style="max-width: 400px; margin: 150px auto; text-align: center; padding: 30px; background: white; border-radius: 15px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); font-family: 'Inter', sans-serif;">
-        <div style="color: #0066cc; font-size: 2rem; margin-bottom: 20px;"><i class="fas fa-lock"></i></div>
-        <h2 style="margin-bottom: 10px;">Admin Access</h2>
-        <p style="color: #666; font-size: 14px; margin-bottom: 20px;">Please enter your credentials to manage TravelLink.</p>
-        <input type="password" id="adminPass" placeholder="Enter Admin Password" style="width: 100%; padding: 12px; margin-bottom: 15px; border-radius: 8px; border: 1px solid #ddd; outline: none;">
-        <button id="loginBtn" style="width: 100%; padding: 12px; background: #0066cc; color: white; border: none; border-radius: 8px; font-weight: bold; cursor: pointer;">Access Dashboard</button>
-    </div>
+    <section id="adminLogin" class="auth-wrapper">
+        <div class="container login-box">
+            <div class="auth-icon" style="font-size: 3rem; color: #002366; margin-bottom: 1rem;"><i class="fas fa-user-shield"></i></div>
+            <header>
+                <h2>DreamLine <span>Admin</span></h2>
+                <p class="subtitle">Secure portal for management</p>
+            </header>
+            <div class="input-group">
+                <label>Master Password</label>
+                <i class="fas fa-lock"></i>
+                <input type="password" id="adminPass" placeholder="••••••••">
+            </div>
+            <button id="loginBtn" class="btn-primary" onclick="handleAdminLogin()">Access Dashboard</button>
+        </div>
+    </section>
 
-    <div id="adminContent" style="display: none; width: 100%; height: 100vh;">
+    <div id="adminContent" class="dashboard-container" style="display: none;">
         <aside class="sidebar">
-            <div class="sidebar-brand">
-                <i class="fas fa-bus"></i> TRAVEL<span>LINK</span>
+            <div class="sidebar-brand" style="font-size: 1.5rem; font-weight: 800; margin-bottom: 2rem;">
+                <i class="fas fa-bus"></i> DREAM<span style="color: var(--secondary);">LINE</span>
             </div>
             <nav class="sidebar-nav">
-                <div class="nav-item active"><i class="fas fa-th-large"></i> Dashboard</div>
-                <div class="nav-item"><i class="fas fa-route"></i> Routes</div>
-                <div class="nav-item"><i class="fas fa-users"></i> Customers</div>
-                <a href="index.html" class="nav-item logout"><i class="fas fa-sign-out-alt"></i> Exit Admin</a>
+                <div class="nav-item active"><i class="fas fa-chart-line"></i> <span>Dashboard</span></div>
+                <div class="nav-item"><i class="fas fa-route"></i> <span>Routes</span></div>
+                <div class="nav-item"><i class="fas fa-users"></i> <span>Customers</span></div>
+                <a href="#" onclick="adminLogout()" class="nav-item logout" style="margin-top: auto;">
+                    <i class="fas fa-power-off"></i> <span>Exit Admin</span>
+                </a>
             </nav>
+            
             <div class="sidebar-stats">
                 <div class="mini-stat">
                     <label>Total Bookings</label>
@@ -44,11 +57,14 @@
             <header class="top-bar">
                 <div class="search-wrapper">
                     <i class="fas fa-search"></i>
-                    <input type="text" id="adminSearch" placeholder="Search passenger phone..." onkeyup="filterAdminTable()">
+                    <input type="text" id="adminSearch" placeholder="Search name or phone..." onkeyup="filterTable()">
                 </div>
                 <div class="user-profile">
-                    <span>System Administrator</span>
-                    <img src="https://ui-avatars.com/api/?name=Admin&background=0066cc&color=fff" alt="Profile">
+                    <div class="profile-info">
+                        <span class="user-name">System Admin</span>
+                        <span class="user-role">Operations</span>
+                    </div>
+                    <img src="https://ui-avatars.com/api/?name=Admin&background=002366&color=FFD700" alt="Profile">
                 </div>
             </header>
 
@@ -57,29 +73,145 @@
                     <div class="table-header-actions">
                         <div class="title-group">
                             <h3>Passenger Manifest</h3>
-                            <p>Real-time view of all ticket sales</p>
+                            <p>Manage bookings and re-issue boarding passes</p>
                         </div>
                         <div class="button-group">
-                            <button onclick="window.print()" class="btn-download"><i class="fas fa-file-pdf"></i> Download PDF</button>
-                            <button onclick="location.reload()" class="btn-refresh"><i class="fas fa-sync-alt"></i> Sync</button>
+                            <button onclick="window.print()" class="admin-btn print" title="Print Manifest">
+                                <i class="fas fa-print"></i>
+                            </button>
+                            <button class="btn-action primary" onclick="loadAdminDashboard()">
+                                <i class="fas fa-sync"></i> Sync
+                            </button>
                         </div>
                     </div>
-                    <table id="bookingsTable">
-                        <thead>
-                            <tr>
-                                <th>Passenger</th>
-                                <th>Route</th>
-                                <th>Travel Date</th>
-                                <th>Seat No.</th>
-                                <th style="text-align: right;">Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody id="adminTableBody"></tbody>
-                    </table>
+
+                    <div class="table-responsive">
+                        <table id="bookingsTable">
+                            <thead>
+                                <tr>
+                                    <th>Passenger Details</th>
+                                    <th>Itinerary</th>
+                                    <th>Schedule</th> 
+                                    <th>Seats</th>
+                                    <th>Status</th>
+                                    <th class="text-right">Management</th>
+                                </tr>
+                            </thead>
+                            <tbody id="adminTableBody">
+                                </tbody>
+                        </table>
+                    </div>
                 </div>
             </section>
         </main>
     </div>
 
-    <script src="script.js"></script>
+    <div style="display: none;">
+        <div id="printableTicket" class="ticket-card">
+            </div>
+    </div>
+
+    <script>
+        const BASE_URL = 'http://127.0.0.1:8000';
+
+        // 1. LOGIN HANDLER
+        function handleAdminLogin() {
+            const pass = document.getElementById('adminPass').value;
+            // Simple logic for master pass; in production use the /api/login route
+            if (pass === "admin123") { 
+                localStorage.setItem('isAdmin', 'true');
+                showDashboard();
+            } else {
+                alert("Invalid Admin Password");
+            }
+        }
+
+        function showDashboard() {
+            document.getElementById('adminLogin').style.display = 'none';
+            document.getElementById('adminContent').style.display = 'grid';
+            loadAdminDashboard();
+        }
+
+        function adminLogout() {
+            localStorage.removeItem('isAdmin');
+            location.reload();
+        }
+
+        // 2. DATA ENGINE
+        async function loadAdminDashboard() {
+            const tableBody = document.getElementById('adminTableBody');
+            if (!tableBody) return;
+
+            tableBody.innerHTML = '<tr><td colspan="6" style="text-align:center;">Loading manifest...</td></tr>';
+
+            try {
+                const response = await fetch(`${BASE_URL}/api/admin/bookings`);
+                const bookings = await response.json();
+
+                tableBody.innerHTML = ''; 
+                let revenue = 0;
+
+                bookings.forEach(booking => {
+                    revenue += parseFloat(booking.total || 0);
+                    
+                    tableBody.innerHTML += `
+                        <tr>
+                            <td>
+                                <strong>${booking.name}</strong><br>
+                                <small>${booking.phone}</small>
+                            </td>
+                            <td>${booking.from} <i class="fas fa-arrow-right" style="font-size:0.7rem"></i> ${booking.to}</td>
+                            <td>${booking.date}<br><small>${booking.time}</small></td>
+                            <td><span class="gold-label">${booking.seats.join(', ')}</span></td>
+                            <td><span class="status-badge ${booking.status || 'pending'}">${booking.status || 'pending'}</span></td>
+                            <td class="text-right">
+                                <button onclick="verifyBooking('${booking._id}')" class="admin-btn edit" title="Verify Paid"><i class="fas fa-check"></i></button>
+                                <button onclick="deleteBooking('${booking._id}')" class="admin-btn delete" title="Cancel"><i class="fas fa-trash"></i></button>
+                            </td>
+                        </tr>
+                    `;
+                });
+
+                document.getElementById('totalCount').innerText = bookings.length;
+                document.getElementById('totalRevenue').innerText = revenue.toLocaleString();
+
+            } catch (err) {
+                console.error("Dashboard Load Error:", err);
+                tableBody.innerHTML = '<tr><td colspan="6" style="color:red; text-align:center;">Connection Error. Is Laravel running?</td></tr>';
+            }
+        }
+
+        // 3. ACTIONS
+        async function verifyBooking(id) {
+            if(!confirm("Mark this booking as PAID?")) return;
+            try {
+                const res = await fetch(`${BASE_URL}/api/verify-payment/${id}`, { method: 'POST' });
+                if(res.ok) loadAdminDashboard();
+            } catch (err) { alert("Action failed"); }
+        }
+
+        async function deleteBooking(id) {
+            if(!confirm("Are you sure you want to DELETE this booking?")) return;
+            try {
+                const res = await fetch(`${BASE_URL}/api/delete-booking/${id}`, { method: 'DELETE' });
+                if(res.ok) loadAdminDashboard();
+            } catch (err) { alert("Action failed"); }
+        }
+
+        // 4. SEARCH FILTER
+        function filterTable() {
+            const input = document.getElementById("adminSearch").value.toUpperCase();
+            const rows = document.getElementById("adminTableBody").getElementsByTagName("tr");
+            for (let i = 0; i < rows.length; i++) {
+                const text = rows[i].textContent || rows[i].innerText;
+                rows[i].style.display = text.toUpperCase().indexOf(input) > -1 ? "" : "none";
+            }
+        }
+
+        // AUTO-LOGIN CHECK
+        window.onload = () => {
+            if(localStorage.getItem('isAdmin') === 'true') showDashboard();
+        };
+    </script>
 </body>
+</html>

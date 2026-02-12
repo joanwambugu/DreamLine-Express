@@ -1,213 +1,243 @@
-document.addEventListener('DOMContentLoaded', () => {
-    "use strict";
-    const API_URL = 'http://127.0.0.1:8000/api';
+/**
+ * Dreamline Express - Laravel MongoDB Production Engine
+ * Updated: February 12, 2026
+ */
 
-    // --- ADMIN LOGIN LOGIC ---
-    const loginBtn = document.getElementById('loginBtn');
-    const adminLogin = document.getElementById('adminLogin');
-    const adminContent = document.getElementById('adminContent');
-    const adminPass = document.getElementById('adminPass');
+// --- 1. CONFIGURATION ---
+const BASE_URL = 'http://127.0.0.1:8000';
+const PRICING = { VIP: 1500, BUSINESS: 1000, NORMAL: 800 };
+window.selectedSeats = []; 
 
-    if (loginBtn) {
-        loginBtn.addEventListener('click', () => {
-            if (adminPass.value === '1234') { // Your Password
-                adminLogin.style.display = 'none';
-                adminContent.style.display = 'flex'; 
-                if (typeof window.loadAdmin === 'function') {
-                    window.loadAdmin();
-                }
-            } else {
-                alert("Unauthorized Access!");
+const getHeaders = () => ({
+    'Content-Type': 'application/json',
+    'Accept': 'application/json',
+    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || ''
+});
+
+/**
+ * Navigation Engine
+ */
+window.goToStep = (step) => {
+    document.querySelectorAll('[id^="step"]').forEach(el => el.style.display = 'none');
+    const target = document.getElementById(`step${step}`);
+    if (target) {
+        target.style.display = 'block';
+        if (step === 2) window.renderBusGrid();
+        window.scrollTo(0, 0);
+    }
+};
+
+// --- 2. VALIDATION LOGIC ---
+
+window.validateStep1 = () => {
+    const from = document.getElementById('from').value;
+    const to = document.getElementById('to').value;
+    const date = document.getElementById('date').value;
+    const adultCount = parseInt(document.getElementById('adultCount').value) || 0;
+
+    if (!from || !to) return alert("Please select both Departure and Destination.");
+    if (from === to) return alert("Departure and Destination cannot be the same.");
+    if (!date) return alert("Please select a travel date.");
+    if (adultCount < 1) return alert("At least one adult passenger is required.");
+
+    window.goToStep(2);
+};
+
+window.validateSeats = () => {
+    const adults = parseInt(document.getElementById('adultCount').value) || 0;
+    const kids = parseInt(document.getElementById('kidsCount').value) || 0;
+    const totalRequired = adults + kids;
+    
+    if (window.selectedSeats.length === 0) return alert("Please select your seats on the bus.");
+    if (window.selectedSeats.length !== totalRequired) {
+        return alert(`Selection Mismatch: You need ${totalRequired} seats, but selected ${window.selectedSeats.length}.`);
+    }
+
+    window.goToStep(3);
+};
+
+// --- 3. BUS GRID ENGINE (OPTIMISTIC RENDERING) ---
+
+window.renderBusGrid = async () => {
+    const grid = document.getElementById('seatGrid');
+    if (!grid) return;
+
+    // RESET: Clear previous selections and grid
+    window.selectedSeats = [];
+    window.calculateTotal();
+    grid.innerHTML = ''; 
+
+    // STEP A: RENDER ALL SEATS IMMEDIATELY
+    for (let i = 1; i <= 40; i++) {
+        const seat = document.createElement('div');
+        const type = (i <= 8) ? 'vip' : (i <= 20) ? 'business' : 'normal';
+        seat.className = `seat ${type}`;
+        seat.id = `seat-${i}`; 
+        seat.innerText = i;
+        seat.onclick = () => window.toggleSeat(seat, i, type.toUpperCase());
+        grid.appendChild(seat);
+    }
+
+    // STEP B: FETCH BOOKED DATA IN THE BACKGROUND
+    try {
+        const from = document.getElementById('from').value;
+        const to = document.getElementById('to').value;
+        const date = document.getElementById('date').value;
+        const time = document.getElementById('travelTime').value;
+
+        const url = `${BASE_URL}/api/booked-seats?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&date=${date}&time=${time}`;
+        
+        const response = await fetch(url, { 
+            method: 'GET', 
+            headers: getHeaders() 
+        });
+
+        if (!response.ok) throw new Error("Database sync failed");
+
+        const bookedSeats = await response.json();
+        
+        // STEP C: UPDATE TAKEN SEATS
+        bookedSeats.forEach(seatNum => {
+            // Force seatNum to string to avoid ID errors
+            const cleanId = `seat-${seatNum}`;
+            const seatEl = document.getElementById(cleanId);
+            if (seatEl) {
+                seatEl.classList.add('booked');
+                seatEl.classList.remove('selected'); // Safety
+                seatEl.onclick = null; 
+                seatEl.style.cursor = "not-allowed";
+                seatEl.title = "Already Taken";
+                seatEl.innerHTML = `<i class="fas fa-times" style="font-size:0.5rem; opacity:0.5;"></i><br>${seatNum}`;
             }
         });
 
-        adminPass.addEventListener('keypress', (e) => {
-            if (e.key === 'Enter') loginBtn.click();
-        });
+    } catch (err) {
+        console.error("Connection Error:", err);
+        const offlineNotice = document.createElement('div');
+        offlineNotice.style = "grid-column: 1/-1; color:#ef4444; text-align:center; padding:10px; font-size:0.8rem; background:rgba(239,68,68,0.1); border-radius:8px;";
+        offlineNotice.innerHTML = `<i class="fas fa-plug"></i> <strong>Backend Offline</strong><br><small>Make sure 'php artisan serve' is active.</small>`;
+        grid.prepend(offlineNotice);
     }
+};
 
-    // --- 0. THE PRINT ENGINE ---
-    window.printTicket = (phone, from, to, date, seats) => {
-        const ticketWindow = window.open('', '_blank', 'width=850,height=600');
-        const ticketNo = "TL-" + Math.floor(100000 + Math.random() * 900000);
-        ticketWindow.document.write(`
-            <html>
-            <head>
-                <title>Boarding Pass - ${to}</title>
-                <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
-                <style>
-                    @import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Inter:wght@400;800&display=swap');
-                    body { font-family: 'Inter', sans-serif; background: #e0e0e0; padding: 50px; }
-                    .ticket-card { background: white; width: 800px; margin: auto; border-radius: 20px; display: flex; box-shadow: 0 15px 50px rgba(0,0,0,0.2); position: relative; background-image: url('https://www.transparenttextures.com/patterns/carbon-fibre.png'); }
-                    .ticket-main { padding: 40px; flex: 2.5; border-right: 3px dashed #ccc; }
-                    .ticket-stub { padding: 40px; flex: 1; background: #f9fafb; border-radius: 0 20px 20px 0; text-align: center; display: flex; flex-direction: column; justify-content: space-between; }
-                    .brand { font-weight: 800; font-size: 1.8rem; color: #0066cc; margin-bottom: 30px; }
-                    .brand span { color: #00d2ff; }
-                    .destination-banner { background: #1a1c23; color: white; padding: 15px 25px; border-radius: 12px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; }
-                    .city-name { font-size: 1.5rem; font-weight: 800; text-transform: uppercase; letter-spacing: 1px; }
-                    .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
-                    .info-item label { display: block; font-size: 10px; color: #888; text-transform: uppercase; font-weight: 700; margin-bottom: 5px; }
-                    .info-item p { font-size: 15px; font-weight: 700; margin: 0; color: #333; }
-                    .seat-box { border: 2px solid #0066cc; padding: 15px; border-radius: 10px; margin-top: 20px; text-align: center; }
-                    .seat-box h2 { margin: 0; color: #0066cc; font-size: 2rem; font-family: 'Space Mono', monospace; }
-                    .qr-section img { width: 120px; height: 120px; margin-bottom: 10px; }
-                    .cut-top, .cut-bottom { position: absolute; right: 27.5%; width: 30px; height: 30px; background: #e0e0e0; border-radius: 50%; z-index: 10; }
-                    .cut-top { top: -15px; } .cut-bottom { bottom: -15px; }
-                    @media print { body { background: white; padding: 0; } .ticket-card { box-shadow: none; border: 1px solid #000; } .cut-top, .cut-bottom { display: none; } }
-                </style>
-            </head>
-            <body onload="window.print()">
-                <div class="ticket-card">
-                    <div class="cut-top"></div><div class="cut-bottom"></div>
-                    <div class="ticket-main">
-                        <div class="brand">TRAVEL<span>LINK</span></div>
-                        <div class="destination-banner"><div class="city-name">${from}</div><i class="fas fa-bus"></i><div class="city-name">${to}</div></div>
-                        <div class="info-grid">
-                            <div class="info-item"><label>Contact</label><p>${phone}</p></div>
-                            <div class="info-item"><label>Travel Date</label><p>${date}</p></div>
-                            <div class="info-item"><label>Time</label><p>08:00 AM</p></div>
-                            <div class="info-item"><label>Status</label><p style="color:green">CONFIRMED</p></div>
-                        </div>
-                    </div>
-                    <div class="ticket-stub">
-                        <div><label>Seat</label><div class="seat-box"><h2>${seats}</h2></div></div>
-                        <div class="qr-section"><img src="https://api.qrserver.com/v1/create-qr-code/?size=120x120&data=PASS-${ticketNo}"><p>${ticketNo}</p></div>
-                    </div>
-                </div>
-            </body>
-            </html>
-        `);
-        ticketWindow.document.close();
+window.toggleSeat = (el, num, type) => {
+    const adults = parseInt(document.getElementById('adultCount').value) || 0;
+    const kids = parseInt(document.getElementById('kidsCount').value) || 0;
+    const totalMax = adults + kids;
+    
+    const idx = window.selectedSeats.findIndex(s => s.id === num);
+
+    if (idx > -1) {
+        window.selectedSeats.splice(idx, 1);
+        el.classList.remove('selected');
+    } else if (window.selectedSeats.length < totalMax) {
+        window.selectedSeats.push({ id: num, price: PRICING[type] });
+        el.classList.add('selected');
+    } else {
+        alert(`Limit reached! You can only select ${totalMax} seats.`);
+    }
+    window.calculateTotal();
+};
+
+window.calculateTotal = () => {
+    const kidsCount = parseInt(document.getElementById('kidsCount').value) || 0;
+    let sortedPrices = window.selectedSeats.map(s => s.price).sort((a, b) => a - b);
+    let total = 0;
+    
+    for (let i = 0; i < sortedPrices.length; i++) {
+        total += (i < kidsCount) ? (sortedPrices[i] * 0.5) : sortedPrices[i];
+    }
+    
+    const displayTotal = document.getElementById('displayTotal');
+    const displaySeats = document.getElementById('displaySeats');
+    
+    if (displayTotal) displayTotal.innerText = `KES ${total.toLocaleString()}`;
+    if (displaySeats) displaySeats.innerText = window.selectedSeats.map(s => s.id).join(', ') || 'None';
+};
+
+// --- 4. FINAL SUBMISSION ---
+
+window.finishBooking = async () => {
+    const btn = document.querySelector('#step4 button');
+    const originalText = btn ? btn.innerText : 'FINISH';
+
+    const name = document.getElementById('passengerName').value.trim();
+    const phone = document.getElementById('phoneNumber').value.trim();
+    const mpesa = document.getElementById('mpesaCode').value.trim().toUpperCase();
+
+    if (name.length < 3) return alert("Please enter the traveler's full name.");
+    if (phone.length < 10) return alert("Please enter a valid M-Pesa phone number.");
+    if (mpesa.length < 5) return alert("Please enter a valid M-Pesa Transaction Code.");
+
+    // Loading State
+    if (btn) { btn.disabled = true; btn.innerText = 'PROCESSING...'; }
+
+    const cleanTotal = parseFloat(document.getElementById('displayTotal').innerText.replace(/[^\d.]/g, ''));
+
+    const payload = { 
+        name: name.toUpperCase(), 
+        phone: phone, 
+        from: document.getElementById('from').value,
+        to: document.getElementById('to').value,
+        date: document.getElementById('date').value,
+        time: document.getElementById('travelTime').value,
+        seats: window.selectedSeats.map(s => s.id.toString()),
+        total: cleanTotal,
+        mpesa_code: mpesa,
+        adult_count: parseInt(document.getElementById('adultCount').value) || 0,
+        kid_count: parseInt(document.getElementById('kidsCount').value) || 0,
+        status: 'pending'
     };
 
-    // --- 1. USER: LOAD ROUTES ---
-    const fromSelect = document.getElementById('from');
-    const toSelect = document.getElementById('to');
-    if (fromSelect && toSelect) {
-        (async function loadRoutes() {
-            try {
-                const res = await fetch(`${API_URL}/get-routes`);
-                const data = await res.json();
-                fromSelect.innerHTML = '<option value="">Departure</option>';
-                toSelect.innerHTML = '<option value="">Destination</option>';
-                data.from.forEach(t => fromSelect.innerHTML += `<option value="${t}">${t}</option>`);
-                data.to.forEach(t => toSelect.innerHTML += `<option value="${t}">${t}</option>`);
-            } catch (e) { console.error("Routes error"); }
-        })();
-    }
+    try {
+        const response = await fetch(`${BASE_URL}/api/process-booking`, {
+            method: 'POST',
+            headers: getHeaders(),
+            body: JSON.stringify(payload)
+        });
 
-    // --- 2. USER: SEAT SELECTION ---
-    const submitBtn = document.getElementById('submitBtn');
-    if (submitBtn) {
-        submitBtn.addEventListener('click', async () => {
-            const from = document.getElementById('from').value;
-            const to = document.getElementById('to').value;
-            const date = document.getElementById('date').value;
-            if (!from || !to || !date) return alert("Fill all fields.");
-
-            document.getElementById('step1').style.display = 'none';
-            document.getElementById('seatSection').style.display = 'block';
+        if (response.ok) {
+            document.getElementById('tktName').innerText = payload.name; 
+            document.getElementById('tktRef').innerText = `REF: ${mpesa}`;
+            document.getElementById('tktRoute').innerText = `${payload.from} to ${payload.to}`;
+            document.getElementById('tktDateTime').innerText = `${payload.date} | ${payload.time}`;
+            document.getElementById('tktSeats').innerText = payload.seats.join(', ');
             
-            // Render Layout
-            const grid = document.getElementById('busGrid');
-            grid.innerHTML = ''; 
-            for (let i = 1; i <= 40; i++) {
-                const seat = document.createElement('div');
-                seat.className = 'seat';
-                seat.setAttribute('data-seat', i); 
-                seat.innerHTML = `<i class="fas fa-chair"></i><br>${i}`;
-                seat.addEventListener('click', function() {
-                    if (!this.classList.contains('booked')) this.classList.toggle('selected');
-                });
-                grid.appendChild(seat);
-            }
-
-            // Fetch Booked
-            try {
-                const res = await fetch(`${API_URL}/booked-seats?from=${from}&to=${to}&date=${date}`);
-                const booked = await res.json(); 
-                document.querySelectorAll('.seat').forEach(seat => {
-                    const num = seat.getAttribute('data-seat');
-                    if (booked.includes(num) || booked.includes(parseInt(num))) {
-                        seat.classList.add('booked');
-                        seat.innerHTML = `<i class="fas fa-ban"></i><br>${num}`;
-                    }
-                });
-            } catch (err) { }
-        });
+            const qrImg = document.getElementById('tktQR');
+            qrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=DREAMLINE|${mpesa}|${payload.name}`;
+            
+            window.goToStep(5);
+        } else {
+            const err = await response.json();
+            alert("Booking Failed: " + (err.message || "Invalid transaction details."));
+        }
+    } catch (err) {
+        alert("Server Error: Ensure Laravel is running at " + BASE_URL);
+    } finally {
+        if (btn) { btn.disabled = false; btn.innerText = originalText; }
     }
+};
 
-    // --- 3. USER: PAYMENT ---
-    const confirmBtn = document.getElementById('confirmSeatsBtn');
-    if (confirmBtn) {
-        confirmBtn.addEventListener('click', () => {
-            const selected = document.querySelectorAll('.seat.selected');
-            const total = (parseInt(document.getElementById('adults').value) || 0) + (parseInt(document.getElementById('kids').value) || 0);
-            if (selected.length !== total) return alert(`Select ${total} seats.`);
-            document.getElementById('seatSection').style.display = 'none';
-            document.getElementById('paymentSection').style.display = 'block';
-        });
-    }
+// --- 5. TICKET DOWNLOAD ---
+window.downloadTicket = () => {
+    const element = document.getElementById('printableTicket'); 
+    const pName = document.getElementById('tktName').innerText || 'Ticket';
+    const opt = {
+        margin: 10,
+        filename: `Dreamline_${pName}.pdf`,
+        image: { type: 'jpeg', quality: 0.98 },
+        html2canvas: { scale: 2 },
+        jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+    };
+    html2pdf().set(opt).from(element).save();
+};
 
-    const payBtn = document.getElementById('payBtn');
-    if (payBtn) {
-        payBtn.addEventListener('click', async () => {
-            const phone = document.getElementById('phoneInput').value;
-            const selectedSeats = Array.from(document.querySelectorAll('.seat.selected')).map(s => s.getAttribute('data-seat'));
-            const from = document.getElementById('from').value;
-            const to = document.getElementById('to').value;
-            const date = document.getElementById('date').value;
-
-            const res = await fetch(`${API_URL}/process-booking`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ from, to, date, phone, seats: selectedSeats, status: "paid" })
-            });
-
-            if (res.ok) {
-                document.getElementById('paymentSection').style.display = 'none';
-                document.getElementById('otpSection').style.display = 'block';
-                document.getElementById('ticketDetails').innerHTML = `Seats: ${selectedSeats.join(', ')}`;
-                document.getElementById('printUserTicket').onclick = () => window.printTicket(phone, from, to, date, selectedSeats.join(', '));
-            }
-        });
-    }
-
-    // --- 4. ADMIN: DASHBOARD (GLOBAL) ---
-    const adminTable = document.getElementById('adminTableBody');
-    if (adminTable) {
-        window.loadAdmin = async () => {
-            try {
-                const res = await fetch(`${API_URL}/all-bookings`);
-                const data = await res.json();
-                adminTable.innerHTML = '';
-                let totalS = 0;
-                data.forEach(b => {
-                    const s = b.seats || [];
-                    totalS += s.length;
-                    const bId = b._id?.$oid || b._id;
-                    adminTable.innerHTML += `
-                        <tr>
-                            <td>${b.phone}</td>
-                            <td>${b.from} to ${b.to}</td>
-                            <td>${b.date}</td>
-                            <td><span class="badge">${s.join(', ')}</span></td>
-                            <td>
-                                <button class="btn-print" onclick="window.printTicket('${b.phone}', '${b.from}', '${b.to}', '${b.date}', '${s.join(', ')}')"><i class="fas fa-print"></i></button>
-                                <button class="btn-delete" onclick="window.deleteBooking('${bId}')"><i class="fas fa-trash"></i></button>
-                            </td>
-                        </tr>`;
-                });
-                document.getElementById('totalCount').innerText = data.length;
-                document.getElementById('totalRevenue').innerText = (totalS * 1500).toLocaleString();
-            } catch (e) { }
-        };
-
-        window.deleteBooking = async (id) => {
-            if (confirm("Delete?")) {
-                await fetch(`${API_URL}/delete-booking/${id}`, { method: 'DELETE' });
-                window.loadAdmin();
-            }
-        };
+// --- 6. INITIALIZE ---
+document.addEventListener('DOMContentLoaded', () => {
+    const dateInput = document.getElementById('date');
+    if (dateInput) {
+        const today = new Date().toISOString().split('T')[0];
+        dateInput.min = today;
+        dateInput.value = today;
     }
 });

@@ -3,39 +3,42 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 
 class MpesaController extends Controller
 {
     public function stkPush(Request $request)
     {
-        $amount = 1; // For testing, use 1 Ksh
-        $phone = $request->phone; // Format: 2547xxxxxxxx
-        
-        // 1. Get Access Token
-        $response = Http::withBasicAuth(env('MPESA_CONSUMER_KEY'), env('MPESA_CONSUMER_SECRET'))
-            ->get('https://sandbox.safaricom.co.ke/oauth/v1/generate?grant_type=client_credentials');
-            
-        $token = $response->json()['access_token'];
+        // 1. Get real values from request
+        $phone = $request->phone; 
+        $totalAmount = $request->total ?? 1; // Use dynamic total from frontend
 
-        // 2. Prepare STK Push
+        // 2. SIMULATION LOGIC (Dummy Generation)
+        // We simulate the Access Token and the STK Response
         $timestamp = now()->format('YmdHis');
-        $password = base64_encode(env('MPESA_SHORTCODE').env('MPESA_PASSKEY').$timestamp);
+        $checkoutRequestID = 'ws_CO_' . $timestamp . '_' . rand(1000, 9999);
 
-        $stkResponse = Http::withToken($token)->post('https://sandbox.safaricom.co.ke/mpesa/stkpush/v1/processquery', [
-            "BusinessShortCode" => env('MPESA_SHORTCODE'),
-            "Password" => $password,
-            "Timestamp" => $timestamp,
-            "TransactionType" => "CustomerPayBillOnline",
-            "Amount" => $amount,
-            "PartyA" => $phone,
-            "PartyB" => env('MPESA_SHORTCODE'),
-            "PhoneNumber" => $phone,
-            "CallBackURL" => "https://your-domain.com/api/mpesa-callback",
-            "AccountReference" => "TravelLink",
-            "TransactionDesc" => "Bus Ticket"
-        ]);
+        // Log the "Payment Attempt" for your testing
+        Log::info("SIMULATED STK PUSH: Phone: $phone, Amount: $totalAmount, ID: $checkoutRequestID");
 
-        return response()->json($stkResponse->json());
+        // 3. Return Dummy Response that mimics Safaricom Sandbox
+        return response()->json([
+            "MerchantRequestID" => "29115-34620561-1",
+            "CheckoutRequestID" => $checkoutRequestID,
+            "ResponseCode" => "0", // 0 means Success in M-Pesa language
+            "ResponseDescription" => "Success. Request accepted for processing",
+            "CustomerMessage" => "Success. Please enter your M-Pesa PIN."
+        ], 200)
+        ->header('Access-Control-Allow-Origin', '*')
+        ->header('Access-Control-Allow-Methods', 'POST, OPTIONS');
+    }
+
+    /**
+     * Placeholder for the callback safaricom would hit
+     */
+    public function callback(Request $request)
+    {
+        Log::info('Mpesa Callback Received', $request->all());
+        return response()->json(['ResultCode' => 0, 'ResultDesc' => 'Accepted']);
     }
 }

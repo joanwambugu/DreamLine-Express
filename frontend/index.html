@@ -3,105 +3,190 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>TravelLink | Premium Bus Service</title>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600&display=swap" rel="stylesheet">
+    <title>DreamLine Express | Premium Bus Service</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
 <div class="container">
     <header>
-        <h2><i class="fas fa-bus"></i> TRAVEL<span>LINK</span></h2>
-        <p class="subtitle">Safe & Reliable Bookings</p>
+        <h2><i class="fas fa-bus-alt"></i> DREAMLINE<span> EXPRESS</span></h2>
+        <p class="subtitle">Experience the Gold Standard of Travel</p>
     </header>
 
     <div id="step1">
-        <div id="bookingForm">
-            <div class="input-group">
-                <label for="from">From</label>
-                <i class="fas fa-location-dot"></i>
-                <select id="from" required>
-                    <option value="">Select Departure</option>
+        <div class="form-row" style="display: flex; gap: 15px; margin-bottom: 15px;">
+            <div class="input-group" style="flex: 1;">
+                <label for="from">Departures</label>
+                <i class="fas fa-sign-out-alt"></i> 
+                <select id="from">
+                    <option value="" disabled selected>From...</option>
+                    <option value="Nairobi">Nairobi</option>
+                    <option value="Mombasa">Mombasa</option>
+                    <option value="Kisumu">Kisumu</option>
+                    <option value="Eldoret">Eldoret</option>
+                    <option value="Malindi">Malindi</option>
+                    <option value="Kilifi">Kilifi</option>
+                    <option value="Voi">Voi</option>
+                    <option value="Kericho">Kericho</option>
+                    <option value="Busia">Busia</option>
                 </select>
             </div>
-
-            <div class="input-group">
-                <label for="to">To</label>
-                <i class="fas fa-map-pin"></i>
-                <select id="to" required>
-                    <option value="">Select Destination</option>
+            <div class="input-group" style="flex: 1;">
+                <label for="to">Destinations</label>
+                <i class="fas fa-map-marker-alt"></i> 
+                <select id="to">
+                    <option value="" disabled selected>To...</option>
+                    <option value="Mombasa">Mombasa</option>
+                    <option value="Nairobi">Nairobi</option>
+                    <option value="Kisumu">Kisumu</option>
+                    <option value="Kericho">Kericho</option>
+                    <option value="Kakamega">Kakamega</option>
+                    <option value="Bungoma">Bungoma</option>
+                    <option value="Kitale">Kitale</option>
+                    <option value="Narok">Narok</option>
+                    <option value="Bomet">Bomet</option>
                 </select>
             </div>
+        </div>
 
-            <div class="form-row">
-                <div class="form-col">
-                    <div class="input-group">
-                        <label for="date">Date</label>
-                        <i class="fas fa-calendar-alt"></i>
-                        <input type="date" id="date" required>
-                    </div>
-                </div>
-                <div class="form-col">
-                    <div class="input-group">
-                        <label for="time">Time</label>
-                        <i class="fas fa-clock"></i>
-                        <input type="time" id="time" value="08:00" required>
-                    </div>
-                </div>
+        <div class="form-row" style="display: flex; gap: 15px; margin-bottom: 15px;">
+            <div class="input-group" style="flex: 1;">
+                <label>Adults</label>
+                <input type="number" id="adultCount" value="1" min="1">
             </div>
-
-            <div class="form-row">
-                <div class="form-col">
-                    <div class="input-group">
-                        <label for="adults">Adults</label>
-                        <input type="number" id="adults" min="1" value="1">
-                    </div>
-                </div>
-                <div class="form-col">
-                    <div class="input-group">
-                        <label for="kids">Kids</label>
-                        <input type="number" id="kids" min="0" value="0">
-                    </div>
-                </div>
+            <div class="input-group" style="flex: 1;">
+                <label>Kids (50% Off)</label>
+                <input type="number" id="kidsCount" value="0" min="0">
             </div>
-
-            <button type="button" id="submitBtn">Search Seats</button>
         </div>
+
+        <div class="form-row" style="display: flex; gap: 15px; margin-bottom: 20px;">
+            <div class="input-group" style="flex: 1;">
+                <label>Date</label>
+                <input type="date" id="date">
+            </div>
+            <div class="input-group" style="flex: 1;">
+                <label>Travel Time</label>
+                <i class="fas fa-clock"></i>
+                <select id="travelTime">
+                    <optgroup label="Day Travels">
+                        <option value="06:30 AM">06:30 AM</option>
+                        <option value="08:00 AM">08:00 AM</option>
+                    </optgroup>
+                    <optgroup label="Night Travels">
+                        <option value="08:30 PM">08:30 PM</option>
+                        <option value="10:45 PM">10:45 PM</option>
+                    </optgroup>
+                </select>
+            </div>
+        </div>
+        <button type="button" onclick="validateStep1()">BOOK NOW</button>
     </div>
 
-    <div id="seatSection" style="display:none; text-align:center;">
-        <h3><i class="fas fa-th"></i> Choose Your Seat</h3>
-        <div class="bus-grid" id="busGrid"></div>
-        <button type="button" class="btn-next" id="confirmSeatsBtn">Confirm Seats</button>
-    </div>
-
-    <div id="paymentSection" style="display:none; text-align:center;">
-        <h3><i class="fas fa-wallet"></i> Payment (M-Pesa)</h3>
-        <p>Enter your Safaricom number for M-Pesa prompt.</p>
-        <div class="input-group">
-            <input type="tel" id="phoneInput" placeholder="2547XXXXXXXX" required style="padding-left:15px;">
+    <div id="step2" style="display:none;">
+        <div class="bus-legend">
+            <div class="legend-item"><span class="dot vip"></span> VIP</div>
+            <div class="legend-item"><span class="dot business"></span> Business</div>
+            <div class="legend-item"><span class="dot normal"></span> Normal</div>
+            <div class="legend-item"><span class="dot booked-legend"></span> Taken</div>
         </div>
-        <button type="button" class="btn-next" id="payBtn">Pay & Verify</button>
-    </div>
 
-    <div id="otpSection" style="display:none; text-align:center;">
-        <div class="ticket-card">
-            <h3><i class="fas fa-check-circle" style="color: #4CAF50;"></i> Booking Confirmed!</h3>
-            <div id="ticketDetails" style="text-align: left; margin: 20px 0; line-height: 1.8; background: #f9f9f9; padding: 15px; border-radius: 8px;">
-                </div>
+        <div class="bus-container">
+            <div id="seatGrid" class="bus-grid-40"></div>
         </div>
-        <div style="display: flex; gap: 10px; justify-content: center;">
-            <button type="button" class="btn-next" id="printUserTicket" style="background: #5f6368;">
-                <i class="fas fa-print"></i> Print Ticket
+        
+        <div class="price-summary">
+            <p>Seats: <span id="displaySeats">None</span></p>
+            <p>Total: <strong id="displayTotal">KES 0</strong></p>
+        </div>
+
+        <div class="button-group">
+            <button type="button" class="btn-back" onclick="goToStep(1)">
+                <i class="fas fa-arrow-left"></i> Back
             </button>
-            <button type="button" class="btn-next" onclick="location.reload()">Book Another</button>
+            <button type="button" class="btn-confirm" onclick="validateSeats()">
+                Confirm Seats <i class="fas fa-check"></i>
+            </button>
         </div>
     </div>
 
-    <footer class="routes">
-        <strong>Popular:</strong> Nairobi ↔ Kisumu | Mombasa ↔ Nairobi
-    </footer>
+    <div id="step3" style="display:none;">
+        <h3>M-Pesa Payment</h3>
+        <p class="subtitle">Secure your seat via Lipa na M-Pesa</p>
+        <div class="input-group">
+            <label>Full Name</label>
+            <input type="text" id="passengerName" placeholder="Enter Full Name">
+        </div>
+        <div class="input-group">
+            <label>M-Pesa Number</label>
+            <input type="tel" id="phoneNumber" placeholder="07XXXXXXXX">
+        </div>
+        <button onclick="goToStep(4)">CONTINUE TO PAYMENT</button>
+        <button class="btn-secondary" onclick="goToStep(2)" style="margin-top:10px; width:100%;">Back to Seats</button>
+    </div>
+
+    <div id="step4" style="display:none;">
+        <h3>Verify Payment</h3>
+        <p class="subtitle">Enter the M-Pesa Transaction Code received</p>
+        <div class="input-group" style="margin: 20px 0;">
+            <label>Transaction Code</label>
+            <input type="text" id="mpesaCode" placeholder="E.g. SAB9012KL" style="text-align: center; text-transform: uppercase; font-weight: 800; letter-spacing: 2px;">
+        </div>
+        <button onclick="finishBooking()">FINISH BOOKING</button>
+    </div>
+
+    <div id="step5" style="display:none;">
+        <div id="printableTicket" class="ticket-card" style="background: white; border-radius: 10px; overflow: hidden; border: 1px solid #ddd;">
+            <div class="ticket-header" style="background: #002147; color: white; padding: 20px;">
+                <div class="ticket-brand">
+                    <h2 style="margin:0;"><i class="fas fa-bus-alt"></i> DREAMLINE EXPRESS</h2>
+                    <span style="color: #ffd700; font-size: 0.8rem; font-weight: 800;">OFFICIAL BOARDING PASS</span>
+                </div>
+                <div id="tktRef" style="font-family: monospace;">REF: ---</div>
+            </div>
+
+            <div class="ticket-body" style="padding: 25px; color: #333;">
+                <div style="display: flex; justify-content: space-between; margin-bottom: 20px;">
+                    <div>
+                        <label style="font-size: 0.7rem; color: #666; font-weight: bold; display: block;">TRAVELER</label>
+                        <div id="tktName" style="font-size: 1.1rem; font-weight: 600;">---</div>
+                    </div>
+                    <div style="text-align: right;">
+                        <label style="font-size: 0.7rem; color: #666; font-weight: bold; display: block;">SEATS</label>
+                        <div id="tktSeats" style="font-size: 1.1rem; font-weight: 800; color: #b48e4d;">---</div>
+                    </div>
+                </div>
+
+                <div style="display: flex; justify-content: space-between; margin-bottom: 20px;">
+                    <div>
+                        <label style="font-size: 0.7rem; color: #666; font-weight: bold; display: block;">ITINERARY</label>
+                        <div id="tktRoute" style="font-size: 1rem; font-weight: 600;">---</div>
+                    </div>
+                    <div style="text-align: right;">
+                        <label style="font-size: 0.7rem; color: #666; font-weight: bold; display: block;">DEPARTURE</label>
+                        <div id="tktDateTime" style="font-size: 1rem; font-weight: 600;">---</div>
+                    </div>
+                </div>
+
+                <div style="border-top: 1px dashed #ccc; padding-top: 20px; display: flex; align-items: center;">
+                    <img id="tktQR" src="" style="width: 100px; height: 100px; border: 1px solid #eee;">
+                    <div style="margin-left: 20px; font-size: 0.8rem;">
+                        <p style="color: #dc2626; font-weight: 600; margin: 0;">Present original ID at check-in.</p>
+                        <p style="color: #666; font-style: italic; margin-top: 5px;">Arrive 30 minutes before departure.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div style="margin-top: 20px; display: flex; gap: 10px;">
+            <button onclick="downloadTicket()" style="background: #10b981; flex: 1;"><i class="fas fa-download"></i> SAVE TICKET</button>
+            <button onclick="location.reload()" class="btn-secondary" style="flex: 1;">NEW BOOKING</button>
+        </div>
+    </div>
 </div>
 
 <script src="script.js"></script>
